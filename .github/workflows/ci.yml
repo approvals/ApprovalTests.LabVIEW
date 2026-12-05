@@ -3,7 +3,7 @@ on:
   push:
   workflow_dispatch:
 env: 
-  PACKAGE_VERSION: 3.0.2
+  PACKAGE_VERSION: 3.0.3
 permissions:
   checks: write
   pull-requests: write # only required if `comment: true` was enabled

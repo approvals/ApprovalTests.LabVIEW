@@ -12,7 +12,10 @@ Checks:
     custom category) is allowed;
   - every sub-palette a palette links to is in the package under that exact name
     (case matters: Linux file systems are case-sensitive);
-  - every other .mnu (e.g. a category's dir.mnu) installs somewhere under <menus>/Categories.
+  - every other .mnu (e.g. a category's dir.mnu) installs somewhere under <menus>/Categories;
+  - no palette points at its VIs through a relative "<vilib>:/..." path (what a Linux
+    `vipm build` writes; LabVIEW can't resolve it, so every VI shows as "?").
+    The VIPM post-build action (VIPM build Actions/Fix Palette VI Paths) repairs this.
 
 Usage: verify_palettes.py [path/to/unzipped/package/spec]
 """
@@ -81,6 +84,17 @@ for target_dir, name, path in palettes:
     for link in links:
         if link != name and link not in installed:
             errors.append(f'"{name}" links to sub-palette "{link}", which is not installed to {PALETTE_ROOT}.')
+
+# A palette's VI folders must be absolute symbolic paths (<vilib>/...), never a relative
+# path whose first folder is literally named "<vilib>:".
+BAD_VI_DIR = re.compile(rb"PTH0[\s\S]{4}\x00\x01[\s\S]{2}[\s\S](<[^<>]+>:)")
+for target_dir, name, path in mnu_files:
+    if os.path.isfile(path):
+        with open(path, "rb") as f:
+            for m in BAD_VI_DIR.finditer(f.read()):
+                errors.append(f'"{name}" refers to its VIs through the relative path "{m.group(1).decode()}/...", '
+                              f"which LabVIEW can't resolve. Did the post-build action's Fix Package Palette VI Paths.vi run?")
+                break
 
 if errors:
     print("Palette check FAILED:")
